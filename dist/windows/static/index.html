@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiRetiro - Portfolio Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="static/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>MiRetiro</h1>
+            <div id="portfolio-selector-container" style="display: flex; align-items: center; gap: 0.5rem;">
+                <label for="portfolio-selector" style="margin-bottom: 0;">Viendo Portafolio:</label>
+                <select id="portfolio-selector" onchange="loadPortfolioData()" style="width: auto; min-width: 250px;">
+                    <option value="">Seleccionar Portafolio</option>
+                </select>
+            </div>
+        </header>
+
+        <nav>
+            <a href="#" onclick="showTab('operations')" class="active" id="nav-operations">Operaciones</a>
+
+            <div class="nav-item">
+                <div class="nav-dropdown-trigger" id="nav-parent-analysis">Análisis ▾</div>
+                <div class="nav-dropdown">
+                    <a href="#" onclick="showTab('dashboard')" id="nav-dashboard">Dashboard</a>
+                    <a href="#" onclick="showTab('reports')" id="nav-reports">Reportes</a>
+                </div>
+            </div>
+
+            <div class="nav-item">
+                <div class="nav-dropdown-trigger" id="nav-parent-tools">Herramientas ▾</div>
+                <div class="nav-dropdown">
+                    <a href="#" onclick="showTab('contribution')" id="nav-contribution">Aportación</a>
+                    <a href="#" onclick="showTab('simulation')" id="nav-simulation">Simulación</a>
+                </div>
+            </div>
+
+            <a href="#" onclick="showTab('config')" id="nav-config">Configuración</a>
+        </nav>
+
+        <!-- Dashboard Tab -->
+        <div id="tab-dashboard" class="tab-content" style="display: none;">
+            <div class="grid">
+                <div class="card">
+                    <h3>Inversión Total</h3>
+                    <div class="metric-value" id="metrics-invested">$0.00</div>
+                </div>
+                <div class="card">
+                    <h3>Valor de Mercado</h3>
+                    <div class="metric-value" id="metrics-value">$0.00</div>
+                </div>
+                <div class="card">
+                    <h3>Rendimiento</h3>
+                    <div class="metric-value" id="metrics-profit">$0.00</div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 1.5rem;">
+                <h3>Análisis de Rebalanceo (Objetivo vs Real)</h3>
+                <div id="rebalance-analysis-list"></div>
+            </div>
+
+            <div class="card" style="margin-top: 1.5rem;">
+                <h3>Composición del Portafolio</h3>
+                <div id="portfolio-assets-list"></div>
+            </div>
+        </div>
+
+        <!-- Contribution Tab -->
+        <div id="tab-contribution" class="tab-content" style="display: none;">
+            <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3>Aportación Mensual</h3>
+                <div id="usd-rate-badge" style="background: rgba(16, 185, 129, 0.1); color: var(--success); padding: 0.25rem 0.75rem; border-radius: 2rem; font-size: 0.75rem; font-weight: 800; border: 1px solid rgba(16, 185, 129, 0.2); display: none;">
+                    Cotización: 1 USD = ARS <span id="current-usd-rate-val">...</span>
+                </div>
+            </div>
+                <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.5rem;">
+                    Ingresa el monto que deseas invertir y el sistema lo distribuirá según los pesos configurados en tu portafolio.
+                </p>
+                <div class="grid" style="grid-template-columns: 1fr 1fr auto;">
+                    <div class="form-group">
+                        <label>Importe USD a Invertir</label>
+                        <input type="number" id="contribution-amount" placeholder="Ej: 1000" oninput="updateARSQuantity()">
+                    </div>
+                    <div class="form-group">
+                        <label>Equivalente ARS (Aprox.)</label>
+                        <input type="text" id="contribution-ars" placeholder="Cargando cotización..." readonly style="background: rgba(255, 255, 255, 0.05); cursor: not-allowed; border-color: transparent;">
+                    </div>
+                    <div class="form-group">
+                        <label>&nbsp;</label>
+                        <button onclick="calculateContribution()">Calcular Distribución</button>
+                    </div>
+                </div>
+                <div id="contribution-results" style="margin-top: 1.5rem;"></div>
+            </div>
+        </div>
+
+        <!-- Operations Tab -->
+        <div id="tab-operations" class="tab-content">
+            <div style="display: flex; flex-direction: column; gap: 2rem;">
+                <div class="card">
+                    <h3>Registrar Operación</h3>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem;">
+                        <div class="form-group">
+                            <label>Activo</label>
+                            <select id="op-asset" onchange="updateOpExchanges()"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Exchange</label>
+                            <select id="op-exchange">
+                                <option value="">Seleccionar Activo Primero</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Tipo</label>
+                            <select id="op-type">
+                                <option value="Buy">Compra</option>
+                                <option value="Sell">Venta</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha</label>
+                            <input type="date" id="op-date">
+                        </div>
+                        <div class="form-group">
+                            <label>Cantidad</label>
+                            <input type="number" id="op-quantity" step="0.00000001">
+                        </div>
+                        <div class="form-group">
+                            <label>Precio</label>
+                            <input type="number" id="op-price" step="0.01">
+                        </div>
+                    </div>
+                    <button onclick="saveOperation()" style="margin-top: 1rem;">Guardar Operación</button>
+                </div>
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                        <h3>Historial</h3>
+                        <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+                            <div class="form-group" style="margin-bottom: 0; min-width: 150px;">
+                                <label style="margin-bottom: 2px;">Instrumento</label>
+                                <input type="text" id="filter-asset" placeholder="Buscar..." oninput="loadOperations()" style="padding: 0.5rem;">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0; min-width: 120px;">
+                                <label style="margin-bottom: 2px;">Exchange</label>
+                                <select id="filter-exchange" onchange="loadOperations()" style="padding: 0.5rem;">
+                                    <option value="">Todos</option>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0; min-width: 130px;">
+                                <label style="margin-bottom: 2px;">Desde</label>
+                                <input type="date" id="filter-date-from" onchange="loadOperations()" style="padding: 0.5rem;">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0; min-width: 130px;">
+                                <label style="margin-bottom: 2px;">Hasta</label>
+                                <input type="date" id="filter-date-to" onchange="loadOperations()" style="padding: 0.5rem;">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="operations-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Simulation Tab -->
+        <div id="tab-simulation" class="tab-content" style="display: none;">
+            <div class="card" style="margin-bottom: 2rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3>What-If Simulation</h3>
+                    <div style="display: flex; gap: 2rem; background: rgba(0,0,0,0.2); padding: 1rem 2rem; border-radius: 1rem;">
+                        <div>
+                            <div style="font-size: 0.875rem; color: var(--text-muted)">Valor Actual</div>
+                            <div id="sim-current-total" class="metric-value">$0,00</div>
+                        </div>
+                        <div style="border-left: 1px solid var(--border); padding-left: 2rem;">
+                            <div style="font-size: 0.875rem; color: var(--text-muted)">Valor Simulado</div>
+                            <div id="sim-total" class="metric-value positive">$0,00</div>
+                        </div>
+                        <div style="border-left: 1px solid var(--border); padding-left: 2rem;">
+                            <div style="font-size: 0.875rem; color: var(--text-muted)">Variación Total</div>
+                            <div id="sim-total-diff" class="metric-value">0%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Ajustar Precios de Activos</h3>
+                <div id="simulation-asset-list" style="display: flex; flex-direction: column; gap: 1.5rem; margin-top: 1.5rem;">
+                    <!-- Sliders will be injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Config Tab -->
+        <div id="tab-config" class="tab-content" style="display: none;">
+            <div class="grid">
+                <div class="card">
+                    <h3>Gestionar Exchanges</h3>
+                    <div class="form-group">
+                        <label>Nombre</label>
+                        <input type="text" id="new-exchange-name">
+                    </div>
+                    <div class="form-group">
+                        <label>Observaciones</label>
+                        <input type="text" id="new-exchange-observations" placeholder="Ej: Red ERC-20, etc.">
+                    </div>
+                    <button onclick="addExchange()">Agregar Exchange</button>
+                    
+                    <div id="edit-exchange-container" class="card" style="margin-top: 1.5rem; display: none; background: rgba(99, 102, 241, 0.05); border: 1px dashed var(--primary);">
+                        <h4 style="margin-bottom: 1rem;">Editar Exchange</h4>
+                        <input type="hidden" id="edit-exchange-id">
+                        <div class="form-group">
+                            <label>Nombre</label>
+                            <input type="text" id="edit-exchange-name">
+                        </div>
+                        <div class="form-group">
+                            <label>Observaciones</label>
+                            <input type="text" id="edit-exchange-observations">
+                        </div>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button onclick="saveExchangeEdit()">Guardar Cambios</button>
+                            <button onclick="cancelExchangeEdit()" style="background: var(--text-muted);">Cancelar</button>
+                        </div>
+                    </div>
+                    <div id="exchanges-list" style="margin-top: 1rem;"></div>
+                </div>
+                <div class="card">
+                    <h3>Gestionar Activos</h3>
+                    <div class="form-group">
+                        <label>Símbolo</label>
+                        <input type="text" id="new-asset-symbol">
+                    </div>
+                    <div class="form-group">
+                        <label>Nombre</label>
+                        <input type="text" id="new-asset-name">
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo</label>
+                        <select id="new-asset-type">
+                            <option value="ETF">ETF</option>
+                            <option value="Accion">Accion</option>
+                            <option value="Crypto">Crypto</option>
+                        </select>
+                    </div>
+                    <button onclick="addAsset()">Agregar Activo</button>
+                    <div id="assets-list" style="margin-top: 1rem;"></div>
+                </div>
+                <div class="card">
+                    <h3>Nuevo Portafolio</h3>
+                    <div class="form-group">
+                        <label>Nombre</label>
+                        <input type="text" id="new-portfolio-name">
+                    </div>
+                    <button onclick="addPortfolio()">Crear Portafolio</button>
+                    <div id="portfolios-list" style="margin-top: 1rem;"></div>
+                </div>
+
+                <div class="card" style="grid-column: 1 / -1;">
+                    <h3>Configurar Composición de Portafolio</h3>
+                    <div id="composition-total-weight-container" style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem; background: rgba(99, 102, 241, 0.1); padding: 0.75rem 1.25rem; border-radius: 0.75rem; border: 1px solid rgba(99, 102, 241, 0.2); width: fit-content;">
+                        <span style="font-size: 0.875rem; color: var(--text-muted);">Ponderación Total:</span>
+                        <span id="composition-total-weight" style="font-size: 1.25rem; font-weight: 800; color: var(--primary);">0%</span>
+                    </div>
+                    <div class="grid" style="grid-template-columns: 1fr 1fr 1fr auto;">
+                        <div class="form-group">
+                            <label>Seleccionar Portafolio</label>
+                            <select id="config-portfolio-selector" onchange="loadPortfolioComposition()"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Activo</label>
+                            <select id="config-asset-selector"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Exchange</label>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <select id="config-exchange-selector" style="flex: 2;"></select>
+                                <input type="number" id="config-asset-weight" placeholder="Peso %" style="flex: 1;">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <button onclick="addAssetToPortfolio()">Vincular</button>
+                        </div>
+                    </div>
+                    <div id="composition-manager-list" style="margin-top: 1.5rem;"></div>
+                </div>
+
+                <div class="card" style="grid-column: 1 / -1; margin-top: 1.5rem;">
+                    <h3>Acciones del Sistema</h3>
+                    <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1rem;">Cuidado: Esta acción borrará toda la información (activos, exchanges, portafolios y operaciones) de forma irreversible.</p>
+                    <button onclick="clearData()" style="background: var(--danger); width: auto;">Blanquear Todos los Datos</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Reportes Tab -->
+        <div id="tab-reports" class="tab-content" style="display: none;">
+            <div class="card">
+                <h3>Generar Reporte de Evolución</h3>
+                <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.5rem;">
+                    Genera un informe profesional en PDF con la evolución mensual de tu portafolio (máximo 12 meses).
+                </p>
+                <div class="grid" style="grid-template-columns: 1fr 1fr;">
+                    <div class="form-group">
+                        <label>Fecha Inicio</label>
+                        <input type="date" id="report-date-from">
+                    </div>
+                    <div class="form-group">
+                        <label>Fecha Fin</label>
+                        <input type="date" id="report-date-to">
+                    </div>
+                </div>
+                <button onclick="generatePortfolioReport()" style="margin-top: 1rem; background: linear-gradient(to right, #6366f1, #a855f7);">
+                    Generar Reporte PDF
+                </button>
+                <div id="report-status" style="margin-top: 1rem; font-size: 0.875rem; color: var(--text-muted);"></div>
+                <!-- Hidden canvas for PDF chart generation -->
+                <canvas id="report-evolution-chart" style="display: none;"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script src="static/app.js"></script>
+</body>
+</html>

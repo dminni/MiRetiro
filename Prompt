@@ -1,0 +1,31 @@
+Actúa como un Desarrollador Senior de Go (Golang). Necesito desarrollar una aplicación web de gestión de portafolio de inversiones llamada 'RetiroClassicGo' que sea un clon funcional de una herramienta existente en Python/Streamlit.
+
+Stack Requerido:
+
+Lenguaje: Go (Golang)
+Base de Datos: SQLite (usando GORM o sqlx).
+Esquema de Base de Datos: Implementa las siguientes tablas en SQLite:
+
+assets
+: id, ticker (unique), name, type (Stock, ETF, Crypto).
+
+entities
+: id, name (unique).
+
+portfolios
+: id, name (unique).
+portfolio_assets: id, portfolio_id, asset_id, entity_id, weight (float).
+
+transactions
+: id, portfolio_id, date, type (Buy/Sell), asset_id, entity_id, quantity, price, commission.
+Funcionalidades Críticas:
+
+Gestión CRUD: Pantallas para configurar Activos, Entidades y Portafolios.
+Lógica de Portafolio: Código en Go que calcule el precio promedio de compra (método FIFO/Weighted Average), balance actual por activo y valor de mercado.
+Integración de Precios: Crea una interfaz para obtener precios actuales (integrar una API como Yahoo Finance).
+Calculadora de Rebalanceo: Un algoritmo que, dado un monto 'X' a invertir, distribuya el dinero según los pesos definidos en portfolio_assets.
+Simulador What-If: Un endpoint que devuelva el cálculo de proyección de valor total si un activo cambia de precio.
+UI Premium: El diseño debe ser moderno, con soporte para Modo Oscuro y Claro, usando tarjetas para métricas (Patrimonio, PnL) y tablas limpias.
+Estructura de Proyecto: Sigue una estructura limpia.
+
+Comienza por definir los Modelos de GORM y la estructura de directorios inicial
